@@ -116,3 +116,31 @@ cd /
 sudo umount -R /mnt
 sudo reboot
 ```
+
+## Phase 4: Secret Enrollment (Post-Boot)
+
+The first boot generated this machine's sops identity — `/var/lib/sops-nix/key.txt`,
+auto-created by the sops module and persisted via impermanence — but no secret is
+encrypted to it yet, so `systemctl status sops-nix` shows an expected decryption
+failure and `/run/secrets/*` is empty. Enroll once you've cloned the dotfiles repo
+to `~/git/dotfiles` (and signed into 1Password, or exported `SOPS_RECOVERY_FILE`):
+
+```bash
+cd ~/git/dotfiles
+./public/enroll-sops-host.sh
+```
+
+The script reads this host's public key, adds it to `.sops.yaml`, pulls the
+recovery key from 1Password into tmpfs, and re-wraps each encrypted secret with
+`sops updatekeys` — secret values are never touched, and the recovery key is
+deleted from tmpfs afterwards. Confirm the recipient diff when sops asks, then:
+
+```bash
+git add .sops.yaml nixos/modules/features/secrets
+git commit -m "sops: enroll <hostname>"
+nh os switch
+```
+
+Verify with `systemctl status sops-nix` and `cat /run/secrets/ha-mcp-token`.
+Wiped/rebuilt machines follow this same procedure — see the script header for the
+`SOPS_RECOVERY_FILE` fallback when 1Password CLI isn't authenticated yet.
