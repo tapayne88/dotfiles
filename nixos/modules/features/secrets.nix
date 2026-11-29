@@ -18,22 +18,30 @@
           generateKey = true;
         };
 
+        # All secret values live in this single YAML file. Consumers that need
+        # a specific on-disk format (e.g. the cifs credentials file) read them
+        # through sops.templates below instead of a raw secrets file.
         defaultSopsFile = ./secrets/secrets.yaml;
 
-        secrets."ha-mcp-token" = {
+        secrets = {
           # Home Assistant MCP URL token, consumed by opencode via {file:...}
           # substitution in homeModules.ai. Must be readable by the user,
           # unlike the default root-owned 0400.
-          owner = config.hostSettings.username;
+          "ha-mcp-token".owner = config.hostSettings.username;
+
+          # TrueNAS credentials. Only consumed by the smb-secrets template;
+          # the raw secret files stay root-owned.
+          "smb-username" = { };
+          "smb-password" = { };
         };
 
-        secrets."smb-secrets" = {
-          # cifs credentials file (username=/password=) for the TrueNAS mounts.
-          # Binary format preserves the exact file content; root-only access is
-          # exactly what the mounts expect.
-          sopsFile = ./secrets/smb-secrets;
-          format = "binary";
-        };
+        # cifs expects an exact `username=x\npassword=x` credentials file, not
+        # YAML — so render one from the placeholders at boot. Root-owned 0400
+        # by default, exactly what the mounts expect.
+        templates."smb-secrets".content = ''
+          username=${config.sops.placeholder."smb-username"}
+          password=${config.sops.placeholder."smb-password"}
+        '';
       };
     };
 }
