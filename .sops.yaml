@@ -12,3 +12,4 @@ creation_rules:
     age:
       - age1cnm7uyvscf9nujzvmtp9g83s3gf6rqhmudwx4gsckcvmwyks8a3q6xu5j5 # 1Password recovery key
       # --- enroll-sops-host.sh appends host keys below this line ---
+      - age16yheyqrnsq6sxt7eavph3nt9nnh4qj29pf4ddg2ed9cla4xy2swqzmv9ru
