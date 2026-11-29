@@ -1,6 +1,6 @@
 {
   flake.nixosModules.network-shares =
-    { pkgs, lib, ... }:
+    { pkgs, lib, config, ... }:
 
     let
       truenasServer = "//truenas.home.tompaynesbones.com";
@@ -44,12 +44,9 @@
         "noauto"
         "_netdev"
 
-        # Smb-secrets file should have the following content, be owned by
-        # root:root & have permissions 600
-        #
-        # username=your_username
-        # password=your_password
-        "credentials=/etc/nixos/smb-secrets"
+        # Rendered at boot by sops-nix from the smb-username/smb-password
+        # values in nixos/modules/features/secrets/secrets.yaml
+        "credentials=${config.sops.templates."smb-secrets".path}"
 
         # --- Permissions ---
         "uid=1000"
