@@ -13,7 +13,6 @@
         };
         session = {
           sidebar = "hide";
-
         };
         tabs = {
           mode = "off";
@@ -24,7 +23,7 @@
           mode = "system";
         };
       };
-      mutableSettings = false;
+      mutableSettings = true;
       settings = {
         model = "opencode/glm-5.3";
         mcp = {
