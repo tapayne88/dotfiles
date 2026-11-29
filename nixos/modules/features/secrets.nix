@@ -11,9 +11,15 @@
 
       sops = {
         age = {
-          keyFile = "/var/lib/sops-nix/key.txt";
-          # Auto-generate the host key on first activation. The first rebuild on
-          # a new machine logs an expected decryption failure until the key's
+          # Point directly at the persisted location, not the bind-mounted
+          # /var/lib/sops-nix view: the activation script (including the
+          # initrd pass) runs before the impermanence bind mounts, so a key
+          # generated at the normal path would land on the tmpfs /var and
+          # vanish at reboot. /persist is mounted early enough to be read and
+          # written here. This mirrors the sops-nix README's impermanence note.
+          keyFile = "${config.hostSettings.persistenceMountPath}/var/lib/sops-nix/key.txt";
+          # Auto-generate the host key on first activation. The first rebuild
+          # on a new machine logs an expected decryption failure until the key's
           # public half is enrolled via public/enroll-sops-host.sh.
           generateKey = true;
         };
