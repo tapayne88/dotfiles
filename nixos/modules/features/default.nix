@@ -19,6 +19,7 @@
       self.nixosModules.password-manager
       self.nixosModules.printing
       self.nixosModules.programs
+      self.nixosModules.secrets
       self.nixosModules.stylix
       self.nixosModules.system
       self.nixosModules.user
