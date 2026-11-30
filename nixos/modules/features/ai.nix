@@ -13,7 +13,6 @@
         };
         session = {
           sidebar = "hide";
-
         };
         tabs = {
           mode = "off";
@@ -24,9 +23,16 @@
           mode = "system";
         };
       };
-      mutableSettings = false;
+      mutableSettings = true;
       settings = {
         model = "opencode/glm-5.3";
+        mcp = {
+          home-assistant = {
+            type = "remote";
+            url = "http://192.168.1.242:9584/private_{file:/run/secrets/ha-mcp-token}";
+            enabled = true;
+          };
+        };
       };
     };
   };

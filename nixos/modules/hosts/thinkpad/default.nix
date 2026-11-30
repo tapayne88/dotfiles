@@ -10,6 +10,7 @@
       inputs.home-manager.nixosModules.default
       inputs.impermanence.nixosModules.impermanence
       inputs.nixos-hardware.nixosModules.lenovo-thinkpad-x230
+      inputs.sops-nix.nixosModules.sops
 
       # Nix Config
       self.nixosModules.nix-settings

@@ -10,6 +10,7 @@
       inputs.home-manager.nixosModules.default
       inputs.impermanence.nixosModules.impermanence
       inputs.nixos-hardware.nixosModules.framework-intel-core-ultra-series3
+      inputs.sops-nix.nixosModules.sops
 
       # Nix Config
       self.nixosModules.nix-settings
