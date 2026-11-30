@@ -1,6 +1,11 @@
 {
   flake.nixosModules.network-shares =
-    { pkgs, lib, config, ... }:
+    {
+      pkgs,
+      lib,
+      config,
+      ...
+    }:
 
     let
       truenasServer = "//truenas.home.tompaynesbones.com";
