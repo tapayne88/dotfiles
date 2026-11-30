@@ -186,7 +186,7 @@ open_tmux() {
   tmux $attach_cmd -t "$session_name"
 }
 
-if [[ -z "${TMUX:-}" && -n "${REX_SESSION:-}" ]]; then
+if [[ -z "${TMUX:-}" && -n "${REX_BLOCK:-}" ]]; then
   rex="${REX_BIN_DIR:+$REX_BIN_DIR/}rex"
   open_rex
 else

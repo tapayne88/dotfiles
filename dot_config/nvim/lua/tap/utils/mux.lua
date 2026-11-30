@@ -6,7 +6,7 @@ local M = {}
 ---inside rex, as tmux owns the panes. Matches nic and treehouse-tmux.
 ---@return boolean
 function M.use_rex()
-  return vim.env.TMUX == nil and vim.env.REX_SESSION ~= nil
+  return vim.env.TMUX == nil and vim.env.REX_BLOCK ~= nil
 end
 
 ---The rex CLI matching the server that runs this terminal

@@ -59,7 +59,7 @@ function M.available()
     return nil, '`rex` executable not found'
   end
 
-  if not vim.env.REX_SESSION then
+  if not vim.env.REX_BLOCK then
     return nil, 'Neovim is not running inside rex'
   end
 
@@ -104,7 +104,7 @@ function M.paste(id, text, bracketed)
     block_id = id,
     event = { type = 'paste', payload = { text = text } },
   }
-  local _, err = run({ 'api', 'call', '-s', vim.env.REX_SESSION, 'block.event', '-' }, { stdin = payload })
+  local _, err = run({ 'api', 'call', 'block.event', '-' }, { stdin = payload })
   return err
 end
 

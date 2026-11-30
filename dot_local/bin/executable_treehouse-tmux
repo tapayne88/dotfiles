@@ -52,7 +52,7 @@ pool_status_json() {
 
 # Same choice of multiplexer as `nic`
 use_rex() {
-  [[ -z "${TMUX:-}" && -n "${REX_SESSION:-}" ]]
+  [[ -z "${TMUX:-}" && -n "${REX_BLOCK:-}" ]]
 }
 
 rex_bin() {
