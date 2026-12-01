@@ -53,6 +53,30 @@ local function run(args, opts)
   return result.stdout or '', nil
 end
 
+local session_id
+
+-- `rex api call` attaches to no session unless told which, and rex no longer
+-- exports REX_SESSION, so look up the session holding this terminal's block
+---@return string|nil, string|nil
+local function current_session()
+  if session_id then
+    return session_id, nil
+  end
+
+  local stdout, err = run { 'do', '-e', 'return rex.session.view {}.session_id' }
+  if not stdout then
+    return nil, err
+  end
+
+  local ok, id = pcall(vim.json.decode, stdout)
+  if not ok or type(id) ~= 'string' then
+    return nil, 'failed to resolve rex session'
+  end
+
+  session_id = id
+  return session_id, nil
+end
+
 ---@return boolean|nil, string|nil
 function M.available()
   if vim.fn.executable(rex_bin()) ~= 1 then
@@ -104,7 +128,12 @@ function M.paste(id, text, bracketed)
     block_id = id,
     event = { type = 'paste', payload = { text = text } },
   }
-  local _, err = run({ 'api', 'call', 'block.event', '-' }, { stdin = payload })
+  local session, session_err = current_session()
+  if not session then
+    return session_err
+  end
+
+  local _, err = run({ 'api', 'call', '-s', session, 'block.event', '-' }, { stdin = payload })
   return err
 end
 
