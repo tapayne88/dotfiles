@@ -5,11 +5,11 @@
       cli = {
         keybinds = {
           leader = "ctrl+q";
-          app_exit = "ctrl+c;<leader>q";
-          messages_page_up = "ctrl+y";
-          messages_page_down = "ctrl+e";
-          messages_half_page_up = "ctrl+u";
-          messages_half_page_down = "ctrl+d";
+          "app.exit" = "ctrl+c,<leader>q";
+          "session.page.up" = "ctrl+y";
+          "session.page.down" = "ctrl+e";
+          "session.half.page.up" = "ctrl+u";
+          "session.half.page.down" = "ctrl+d";
         };
         session = {
           sidebar = "hide";
