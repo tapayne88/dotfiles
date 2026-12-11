@@ -31,6 +31,23 @@ worktrees per repo; run its commands from inside the repo (or pass a path).
 Only do this when I ask, or for a worktree you created that has no unpushed work.
 Never run `treehouse destroy` or `prune` without asking me first.
 
+Run it like this, as its own command:
+
+```sh
+cd ~ && treehouse return --if-clean <absolute-path>
+```
+
+- **Run it from outside the worktree.** `return` sends SIGTERM to every process whose
+  cwd is inside the worktree, apart from its own ancestors. A pipe partner such as
+  `| tail`, `| head` or `| tee` started in the worktree gets killed. The command then
+  exits 143, and the return can stop partway with the slot still leased.
+- **Don't pipe its output.** It prints only a line or two.
+- **Use `--if-clean`.** Without it, a dirty worktree asks for confirmation. There's no
+  TTY to answer it, so the command exits 3 and the slot stays leased. `--if-clean` never
+  prompts. If something would be lost, it exits 4 and prints the blocker (`processes`,
+  `dirty`, `unpushed`). Tell me the blocker and don't retry with `--force`
+  unless I say so.
+
 ## After creating
 
 - Work in the printed path. Ignored files listed in `.worktreeinclude` are already
