@@ -496,7 +496,10 @@
 
       programs.zoxide.enable = true;
 
-      programs.mise.enable = true;
+      programs.mise = with (if pkgs.stdenv.hostPlatform.isDarwin then pkgs-unstable else pkgs); {
+        enable = true;
+        package = mise;
+      };
 
       home.packages =
         with pkgs;
