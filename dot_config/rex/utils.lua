@@ -49,7 +49,7 @@ end
 -- running until shown again. Exit its shell to start afresh at the current path.
 M.POPUP = 'popup'
 
--- The focused block and the active window
+-- The focused block, the active window, and the layer holding the block
 function M.focused_block()
   local view = rex.session.view {}
   for _, window in ipairs((view and view.windows) or {}) do
@@ -57,12 +57,37 @@ function M.focused_block()
       for _, layer in ipairs(window.layers or {}) do
         for _, block in ipairs(layer.blocks or {}) do
           if block.block_id == window.focused_block_id then
-            return block, window
+            return block, window, layer
           end
         end
       end
       return nil, window
     end
+  end
+end
+
+-- Whether the focused block floats over the window, as popups do
+function M.focused_in_popup()
+  local _, _, layer = M.focused_block()
+  return layer ~= nil and layer.kind ~= 'tiled'
+end
+
+-- Whether the focused block is a popup running television (tv)
+function M.in_tv_popup()
+  local fg = M.fg_process().foreground
+  return fg ~= nil and fg.name == 'tv' and M.focused_in_popup()
+end
+
+-- Wrap a binding function so that, in a television popup, the key passes
+-- through to tv instead
+---@param fn fun(): any
+function M.except_tv_popups(fn)
+  return function()
+    if M.in_tv_popup() then
+      return false
+    end
+    fn()
+    return true
   end
 end
 

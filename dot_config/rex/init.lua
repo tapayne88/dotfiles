@@ -12,8 +12,17 @@ end
 -- Press Ctrl+B twice to send one to the terminal
 rex.bind('ctrl+b>ctrl+b', 'pane.send_key', { key = 'ctrl+b' })
 
--- Fullscreen pane toggle
-rex.bind('ctrl+x', 'pane.zoom')
+-- Fullscreen pane toggle. In television popups ctrl+x goes to tv instead,
+-- which opens its action picker
+rex.bind(
+  'ctrl+x',
+  utils.except_tv_popups(function()
+    local _, err = rex.session.zoom_block {}
+    if err ~= nil then
+      error(err, 0)
+    end
+  end)
+)
 
 -- keybindings to make resizing easier, repeatable until Escape/Enter
 rex.mode('resize', { exclusive = true })
