@@ -1,0 +1,34 @@
+#!/bin/sh
+# rex-popup - run a command, or an interactive shell, in a Rex popup, then put
+# focus back on the block the popup was opened from.
+#
+# When a popup's program exits, Rex focuses the window's last block, not the
+# block that was focused before (detaching or closing the layer does restore
+# it). The Rex config writes the block to return to into
+# $REX_POPUP_ANCHOR_DIR/<popup block ID>, and updates it each time the
+# persistent popup is shown, so this reads it only after the program exits.
+
+# Job control puts the program in the terminal's foreground, so Rex reports it,
+# not this script, as the foreground process (utils.in_tv_popup relies on this)
+set -m
+
+if [ $# -gt 0 ]; then
+  "$@"
+else
+  # sh counted itself as a shell level, so undo that for the prompt, which
+  # shows one chevron per level (see dot_p10k.zsh)
+  SHLVL=$((${SHLVL:-1} - 1)) "${SHELL:-/bin/sh}" -l
+fi
+status=$?
+
+if [ -n "$REX_POPUP_ANCHOR_DIR" ] && [ -n "$REX_BLOCK" ]; then
+  anchor_file="$REX_POPUP_ANCHOR_DIR/${REX_BLOCK#block:}"
+  if [ -f "$anchor_file" ]; then
+    anchor=$(cat "$anchor_file")
+    rm -f "$anchor_file"
+    # The anchor may have closed, or its session may be gone
+    "${REX_BIN_DIR:+$REX_BIN_DIR/}rex" block focus "$anchor" > /dev/null 2>&1
+  fi
+fi
+
+exit "$status"

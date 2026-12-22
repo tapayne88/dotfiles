@@ -157,6 +157,7 @@ rex.action {
     if not existing then
       utils.popup { label = utils.POPUP }
     elseif existing.placement == 'placed' and window and existing.window_id == window.window_id then
+      utils.set_popup_anchor(existing.block_id, focused and focused.block_id)
       rex.session.focus_block { block_id = existing.block_id }
     elseif focused then
       utils.show_popup(existing.block_id, focused.block_id)

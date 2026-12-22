@@ -26,20 +26,50 @@ end
 
 local POPUP_BOUNDS = { 0.1, 0.1, 0.8, 0.8 }
 
+-- Where each popup records the block to focus when its program exits, in a
+-- file named after the popup's block ID. rex-popup reads it on exit, because
+-- Rex focuses the window's last block instead of the previous one
+local ANCHOR_DIR = os.getenv 'HOME' .. '/.local/state/rex/popup-anchors'
+
+-- Record anchor_id as the block to focus when popup_id's program exits
+function M.set_popup_anchor(popup_id, anchor_id)
+  if not anchor_id then
+    return
+  end
+  rex.exec { 'mkdir', '-p', ANCHOR_DIR }
+  local file = io.open(ANCHOR_DIR .. '/' .. popup_id:gsub('^block:', ''), 'w')
+  if file then
+    file:write(anchor_id)
+    file:close()
+  end
+end
+
 -- Equivalent of display-popup -E -xC -yC -w 80% -h 80% -d "#{pane_current_path}"
 ---@param opts { command?: string[], label?: string, cwd?: string }
 function M.popup(opts)
+  local anchor = M.focused_block()
+  local command = { 'rex-popup' }
+  for _, arg in ipairs(opts.command or {}) do
+    command[#command + 1] = arg
+  end
   local layer, err = rex.session.new_layer {
     bounds = POPUP_BOUNDS,
     focus = true,
     layout = rex.layout.block {
       flavor = M.SHELL,
       label = opts.label,
-      options = { command = opts.command, cwd = opts.cwd or M.current_cwd() },
+      options = {
+        command = command,
+        cwd = opts.cwd or M.current_cwd(),
+        env = { REX_POPUP_ANCHOR_DIR = ANCHOR_DIR },
+      },
     },
   }
   if err ~= nil then
     error(err, 0)
+  end
+  if anchor and layer and layer.block_ids then
+    M.set_popup_anchor(layer.block_ids[1], anchor.block_id)
   end
   return layer
 end
@@ -102,6 +132,7 @@ end
 
 -- Place the popup beside the focused block, then float it over the window
 function M.show_popup(block_id, anchor_id)
+  M.set_popup_anchor(block_id, anchor_id)
   local _, err = rex.session.move_block { block_id = block_id, anchor_block_id = anchor_id }
   if err == nil then
     _, err = rex.session.float_block { block_id = block_id, bounds = POPUP_BOUNDS }
