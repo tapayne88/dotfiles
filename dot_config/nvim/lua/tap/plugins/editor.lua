@@ -735,58 +735,61 @@ return {
   { 'qvalentin/helm-ls.nvim', ft = 'helm', opts = {} },
 
   {
-    'pwntester/octo.nvim',
-    cmd = 'Octo',
-    opts = {
-      -- or "fzf-lua" or "snacks" or "default"
-      picker = 'telescope',
-      -- bare Octo command opens picker of commands
-      enable_builtin = true,
-      -- right side of the review diff is the local checkout (worktree), so
-      -- LSP works there and gf-style jumps land in the right version
-      use_local_fs = true,
+    'gh-tui-tools/gh-review.nvim',
+    cmd = {
+      'GHReview',
+      'GHReviewClose',
+      'GHReviewDiscard',
+      'GHReviewFiles',
+      'GHReviewStart',
+      'GHReviewSubmit',
     },
-    -- Octo emits no review start event, so hook the review layout instead:
-    -- while a review is open, point gitsigns at the same base octo diffs
-    -- against (the PR merge-base, or the parent commit for `Octo review
-    -- commit`). The usual gutter markers then show the PR changes in every
-    -- file you open.
+    opts = {
+      -- keep diff folds available but open on arrival
+      fold = { enabled = true, level = 99 },
+      keymaps = {
+        diff = {
+          -- free K for LSP hover; the right pane is the real file
+          preview = false,
+        },
+      },
+    },
+    -- gh-review has no review-start event, so hook the modules directly:
+    -- files.open runs once per review, right after the merge base is
+    -- resolved, and close() tears the review down. While a review is open,
+    -- point gitsigns at the PR merge base so the usual gutter markers show
+    -- the PR changes in every file; reset to working-tree-vs-index on close.
     config = function(_, opts)
-      require('octo').setup(opts)
+      local gh_review = require 'gh_review'
+      gh_review.setup(opts)
 
-      local Layout = require('octo.reviews.layout').Layout
+      local state = require 'gh_review.state'
+      local files = require 'gh_review.files'
 
-      local layout_open = Layout.open
-      Layout.open = function(self, review)
-        local base = self.left and self.left.commit
-        if base then
+      local files_open = files.open
+      files.open = function()
+        local base = state.get_merge_base_oid()
+        if base ~= '' then
           local ok, gitsigns = pcall(require, 'gitsigns')
           if ok then
             gitsigns.change_base(base, true, function(err)
               if err then
-                vim.notify(string.format('octo: gitsigns cannot diff against %s (%s)', base, err), vim.log.levels.WARN)
+                vim.notify(string.format('gh-review: gitsigns base %s failed (%s)', base, err), vim.log.levels.WARN)
               end
             end)
           end
         end
-        return layout_open(self, review)
+        return files_open()
       end
 
       -- restore normal working-tree-vs-index signs once the review closes
-      local layout_close = Layout.close
-      Layout.close = function(self)
+      local review_close = gh_review.close
+      gh_review.close = function()
         pcall(function()
           require('gitsigns').reset_base(true)
         end)
-        return layout_close(self)
+        return review_close()
       end
     end,
-    dependencies = {
-      'nvim-lua/plenary.nvim',
-      'nvim-telescope/telescope.nvim',
-      -- OR "ibhagwan/fzf-lua",
-      -- OR "folke/snacks.nvim",
-      'nvim-tree/nvim-web-devicons', -- optional if file_panel.icons is a function
-    },
   },
 }
