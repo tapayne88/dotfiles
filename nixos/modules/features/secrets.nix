@@ -35,6 +35,11 @@
           # unlike the default root-owned 0400.
           "ha-mcp-token".owner = config.hostSettings.username;
 
+          # UniFi Network console API key, read by the unifi-network MCP
+          # server that opencode spawns (UNIFI_NETWORK_API_KEY_FILE).
+          # User-readable for the same reason as ha-mcp-token.
+          "unifi-network-api-key".owner = config.hostSettings.username;
+
           # TrueNAS credentials. Only consumed by the smb-secrets template;
           # the raw secret files stay root-owned.
           "smb-username" = { };
