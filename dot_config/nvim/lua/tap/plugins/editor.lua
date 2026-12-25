@@ -733,4 +733,60 @@ return {
   },
 
   { 'qvalentin/helm-ls.nvim', ft = 'helm', opts = {} },
+
+  {
+    'pwntester/octo.nvim',
+    cmd = 'Octo',
+    opts = {
+      -- or "fzf-lua" or "snacks" or "default"
+      picker = 'telescope',
+      -- bare Octo command opens picker of commands
+      enable_builtin = true,
+      -- right side of the review diff is the local checkout (worktree), so
+      -- LSP works there and gf-style jumps land in the right version
+      use_local_fs = true,
+    },
+    -- Octo emits no review start event, so hook the review layout instead:
+    -- while a review is open, point gitsigns at the same base octo diffs
+    -- against (the PR merge-base, or the parent commit for `Octo review
+    -- commit`). The usual gutter markers then show the PR changes in every
+    -- file you open.
+    config = function(_, opts)
+      require('octo').setup(opts)
+
+      local Layout = require('octo.reviews.layout').Layout
+
+      local layout_open = Layout.open
+      Layout.open = function(self, review)
+        local base = self.left and self.left.commit
+        if base then
+          local ok, gitsigns = pcall(require, 'gitsigns')
+          if ok then
+            gitsigns.change_base(base, true, function(err)
+              if err then
+                vim.notify(string.format('octo: gitsigns cannot diff against %s (%s)', base, err), vim.log.levels.WARN)
+              end
+            end)
+          end
+        end
+        return layout_open(self, review)
+      end
+
+      -- restore normal working-tree-vs-index signs once the review closes
+      local layout_close = Layout.close
+      Layout.close = function(self)
+        pcall(function()
+          require('gitsigns').reset_base(true)
+        end)
+        return layout_close(self)
+      end
+    end,
+    dependencies = {
+      'nvim-lua/plenary.nvim',
+      'nvim-telescope/telescope.nvim',
+      -- OR "ibhagwan/fzf-lua",
+      -- OR "folke/snacks.nvim",
+      'nvim-tree/nvim-web-devicons', -- optional if file_panel.icons is a function
+    },
+  },
 }
