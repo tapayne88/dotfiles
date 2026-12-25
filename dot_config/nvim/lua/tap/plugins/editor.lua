@@ -751,6 +751,13 @@ return {
         diff = {
           -- free K for LSP hover; the right pane is the real file
           preview = false,
+          -- keep builtin gf/gF for opening paths under the cursor
+          toggle_files = '<leader>rf',
+          goto_file = false,
+        },
+        files = {
+          -- same toggle from the files list, freeing gf there too
+          toggle_files = '<leader>rf',
         },
       },
     },
