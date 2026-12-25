@@ -4,6 +4,7 @@ require 'tap.settings'
 require 'tap.lazy' -- Plugins
 require 'tap.auto'
 require 'tap.keymap'
+require 'tap.diagnostics'
 require 'tap.jest-nvim'
 require 'tap.redir'
 
