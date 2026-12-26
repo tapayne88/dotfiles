@@ -733,4 +733,70 @@ return {
   },
 
   { 'qvalentin/helm-ls.nvim', ft = 'helm', opts = {} },
+
+  {
+    'gh-tui-tools/gh-review.nvim',
+    cmd = {
+      'GHReview',
+      'GHReviewClose',
+      'GHReviewDiscard',
+      'GHReviewFiles',
+      'GHReviewStart',
+      'GHReviewSubmit',
+    },
+    opts = {
+      -- keep diff folds available but open on arrival
+      fold = { enabled = true, level = 99 },
+      keymaps = {
+        diff = {
+          -- free K for LSP hover; the right pane is the real file
+          preview = false,
+          -- keep builtin gf/gF for opening paths under the cursor
+          toggle_files = '<leader>rf',
+          goto_file = false,
+        },
+        files = {
+          -- same toggle from the files list, freeing gf there too
+          toggle_files = '<leader>rf',
+        },
+      },
+    },
+    -- gh-review has no review-start event, so hook the modules directly:
+    -- files.open runs once per review, right after the merge base is
+    -- resolved, and close() tears the review down. While a review is open,
+    -- point gitsigns at the PR merge base so the usual gutter markers show
+    -- the PR changes in every file; reset to working-tree-vs-index on close.
+    config = function(_, opts)
+      local gh_review = require 'gh_review'
+      gh_review.setup(opts)
+
+      local state = require 'gh_review.state'
+      local files = require 'gh_review.files'
+
+      local files_open = files.open
+      files.open = function()
+        local base = state.get_merge_base_oid()
+        if base ~= '' then
+          local ok, gitsigns = pcall(require, 'gitsigns')
+          if ok then
+            gitsigns.change_base(base, true, function(err)
+              if err then
+                vim.notify(string.format('gh-review: gitsigns base %s failed (%s)', base, err), vim.log.levels.WARN)
+              end
+            end)
+          end
+        end
+        return files_open()
+      end
+
+      -- restore normal working-tree-vs-index signs once the review closes
+      local review_close = gh_review.close
+      gh_review.close = function()
+        pcall(function()
+          require('gitsigns').reset_base(true)
+        end)
+        return review_close()
+      end
+    end,
+  },
 }
