@@ -68,7 +68,8 @@ dir="$(cd "$dir" && pwd -P)"
 
 pool_name=""
 if command -v treehouse >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
-  pool_name="$(treehouse status --json 2>/dev/null \
+  # treehouse status reports the pool of the repo it runs in, so run it in $dir
+  pool_name="$(cd "$dir" && treehouse status --json 2>/dev/null \
     | jq -r --arg p "$dir" 'first(.[] | select(.path == $p) | .name) // empty' 2>/dev/null || true)"
 fi
 
