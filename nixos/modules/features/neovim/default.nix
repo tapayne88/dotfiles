@@ -1,6 +1,11 @@
 {
   flake.homeModules.neovim =
-    { config, pkgs, ... }:
+    {
+      config,
+      pkgs,
+      pkgs-unstable,
+      ...
+    }:
 
     {
       home.packages = with pkgs; [
@@ -40,6 +45,8 @@
         viAlias = true;
         withRuby = false;
         withPython3 = false;
+        package =
+          if pkgs.stdenv.hostPlatform.isDarwin then pkgs-unstable.neovim-unwrapped else pkgs.neovim-unwrapped;
         extraConfig = ''
           let g:sqlite_clib_path = '${pkgs.sqlite.out}/lib/${
             if pkgs.stdenv.hostPlatform.isDarwin then "libsqlite3.dylib" else "libsqlite3.so"
