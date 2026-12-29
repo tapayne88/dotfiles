@@ -46,8 +46,27 @@ another session needs Remote Control turned on in its settings.
 EOF
 }
 
+# The main checkout of the repo holding $1, where treehouse status reports
+# the repo's pool. Inside a pool worktree it would mark that worktree "you're
+# here" instead of giving its status. Falls back to $1 itself.
+main_checkout() {
+  local main
+  main="$(git -C "$1" worktree list --porcelain 2> /dev/null | sed -n '1s/^worktree //p')"
+  if [[ -n "$main" && -d "$main" ]] && git -C "$main" rev-parse --is-inside-work-tree > /dev/null 2>&1; then
+    echo "$main"
+  else
+    echo "$1"
+  fi
+}
+
+# treehouse status reports the pool of the repo it runs in, so pass the
+# directory to ask about (defaults to the current one)
+treehouse_status() {
+  (cd "$(main_checkout "${1:-.}")" && treehouse status "${@:2}" 2> /dev/null)
+}
+
 pool_status_json() {
-  treehouse status --json 2>/dev/null || echo '[]'
+  treehouse_status "${1:-.}" --json || echo '[]'
 }
 
 # Same choice of multiplexer as `nic`
@@ -73,6 +92,17 @@ mux_kill_session() {
     "$(rex_bin)" kill "$1" > /dev/null 2>&1 || true
   else
     tmux kill-session -t "$1" 2> /dev/null || true
+  fi
+}
+
+# ID of the session this script runs in (a popup counts as its session), so
+# it can be killed whatever it was renamed to. Call it before switching the
+# client: a tmux popup has no pane, so tmux resolves it through the client.
+mux_current_session() {
+  if use_rex; then
+    "$(rex_bin)" session inspect --json 2> /dev/null | jq -r '.session_id // empty'
+  elif [[ -n "${TMUX:-}" ]]; then
+    tmux display-message -p '#{session_id}' 2> /dev/null
   fi
 }
 
@@ -128,7 +158,7 @@ cmd_release() {
   path="$(cd "$path" && pwd -P)"
 
   local name
-  name="$(jq -r --arg p "$path" 'first(.[] | select(.path == $p) | .name) // empty' <<< "$(pool_status_json)")"
+  name="$(jq -r --arg p "$path" 'first(.[] | select(.path == $p) | .name) // empty' <<< "$(pool_status_json "$path")")"
   if [[ -z "$name" ]]; then
     echo "treehouse-tmux: '$path' is not a treehouse pool worktree, refusing to return it" >&2
     exit 1
@@ -186,7 +216,7 @@ cmd_preview() {
   fi
 
   local entry name status lease_holder leased_at procs
-  entry="$(jq -c --arg p "$path" 'first(.[] | select(.path == $p)) // {}' <<< "$(pool_status_json)")"
+  entry="$(jq -c --arg p "$path" 'first(.[] | select(.path == $p)) // {}' <<< "$(pool_status_json "$path")")"
   name="$(jq -r '.name // "-"' <<< "$entry")"
   status="$(jq -r '.status // "-"' <<< "$entry")"
   lease_holder="$(jq -r '.lease_holder // empty' <<< "$entry")"
@@ -220,7 +250,7 @@ cmd_preview() {
   fi
 
   local base_branch base_field="-"
-  base_branch="$(treehouse status 2> /dev/null | awk 'NR==1{print $2}')"
+  base_branch="$( (treehouse_status "$path" | awk 'NR==1{print $2}') || true)"
   [[ -z "$base_branch" ]] && base_branch="origin/HEAD"
   if [[ -n "$head_sha" ]]; then
     local behind ahead
@@ -292,7 +322,7 @@ cmd_release_current() {
   path="$(cd "$dir" && pwd -P)"
 
   local name
-  name="$(jq -r --arg p "$path" 'first(.[] | select(.path == $p) | .name) // empty' <<< "$(pool_status_json)")"
+  name="$(jq -r --arg p "$path" 'first(.[] | select(.path == $p) | .name) // empty' <<< "$(pool_status_json "$path")")"
   if [[ -z "$name" ]]; then
     echo "${c_red}✗ '$path' is not a treehouse pool worktree, refusing to release it${c_reset}"
     read -n 1 -s -r -p $'\nPress any key to continue...'
@@ -300,8 +330,12 @@ cmd_release_current() {
     return 1
   fi
 
+  # Kill the session we were launched from by ID rather than `nic -N`'s
+  # name, which no longer matches once the session is renamed (as Claude
+  # does). Fall back to the name outside a multiplexer.
   local session
-  session="$(nic -N "$path")"
+  session="$(mux_current_session)"
+  [[ -z "$session" ]] && session="$(nic -N "$path")"
 
   # Move the client off this session first, so the kill below doesn't
   # detach the client or fall back to the multiplexer's own pick.
