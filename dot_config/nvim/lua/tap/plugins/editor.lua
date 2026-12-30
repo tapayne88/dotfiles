@@ -10,6 +10,39 @@ return {
     'lewis6991/gitsigns.nvim',
     event = 'BufReadPost',
     dependencies = { 'nvim-lua/plenary.nvim', 'petertriho/nvim-scrollbar' },
+    -- Defined here rather than in on_attach so they also work in diff buffers
+    -- gitsigns never attaches to (e.g. gh-review's scratch panes). Diff windows
+    -- use the builtin ]c/[c change motions.
+    keys = {
+      {
+        ']h',
+        function()
+          if vim.wo.diff then
+            return ']c'
+          end
+          vim.schedule(function()
+            require('gitsigns').next_hunk()
+          end)
+          return '<Ignore>'
+        end,
+        expr = true,
+        desc = '[Git] Next hunk',
+      },
+      {
+        '[h',
+        function()
+          if vim.wo.diff then
+            return '[c'
+          end
+          vim.schedule(function()
+            require('gitsigns').prev_hunk()
+          end)
+          return '<Ignore>'
+        end,
+        expr = true,
+        desc = '[Git] Previous hunk',
+      },
+    },
     config = function()
       require('gitsigns').setup {
         trouble = true,
@@ -22,27 +55,6 @@ return {
         },
         on_attach = function()
           local gs = package.loaded.gitsigns
-
-          -- Navigation
-          vim.keymap.set('n', ']h', function()
-            if vim.wo.diff then
-              return ']h'
-            end
-            vim.schedule(function()
-              gs.next_hunk()
-            end)
-            return '<Ignore>'
-          end, { expr = true, desc = '[Git] Next hunk' })
-
-          vim.keymap.set('n', '[h', function()
-            if vim.wo.diff then
-              return '[h'
-            end
-            vim.schedule(function()
-              gs.prev_hunk()
-            end)
-            return '<Ignore>'
-          end, { expr = true, desc = '[Git] Previous hunk' })
 
           -- Actions
           vim.keymap.set({ 'n', 'v' }, '<leader>hs', ':Gitsigns stage_hunk<CR>', { desc = '[Git] Stage hunk' })
