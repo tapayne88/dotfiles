@@ -154,15 +154,22 @@ return {
           -- stylua: ignore start
           ---@type snacks.dashboard.Item[]
           keys = {
-            { icon = ' ', key = 'f', desc = 'Find File',       action = ':norm ,ff' },
             { icon = ' ', key = 'n', desc = 'New File',        action = ':ene | startinsert' },
-            { icon = ' ', key = 'g', desc = 'Find Text',       action = ':norm ,/' },
             { icon = ' ', key = 'r', desc = 'Recent Files',    action = ':lua require("telescope.builtin").oldfiles{ cwd_only = true }' },
             { icon = ' ', key = 's', desc = 'Restore Session', action = ':lua require("persistence").load()' },
             { icon = '󰒲 ', key = 'l', desc = 'Lazy',            action = ':Lazy' },
             { icon = ' ', key = 'q', desc = 'Quit',            action = ':qa' },
           },
           -- stylua: ignore end
+        },
+        sections = {
+          -- not `section = 'header'`, as its bottom padding can't be removed
+          function(self)
+            return { header = self.opts.preset.header }
+          end,
+          { align = 'center', text = { { 'v' .. tostring(vim.version()), hl = 'footer' } }, padding = 2 },
+          { section = 'keys', gap = 1, padding = 1 },
+          { section = 'startup' },
         },
       },
       bigfile = {
