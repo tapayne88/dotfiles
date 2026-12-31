@@ -21,6 +21,9 @@ augroup('TapWinResize', {
   },
 })
 
+-- Restore window sizes when a split closes
+require 'tap.win_restore'
+
 -- Save and load vim views - remembers scroll position & folds
 augroup('TapMkViews', {
   {
