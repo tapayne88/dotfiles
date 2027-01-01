@@ -47,6 +47,25 @@ return {
         },
       }
 
+      -- Look past DiffBandit's helper windows, both when moving between splits
+      -- and when deciding whether to hand over to tmux
+      local tmux_nvim = require 'tmux.wrapper.nvim'
+      local is_nvim_border, wincmd = tmux_nvim.is_nvim_border, tmux_nvim.wincmd
+      tmux_nvim.is_nvim_border = function(direction)
+        if vim.w.diffbandit_window then
+          return require('tap.win_nav').find_win(direction) == nil
+        end
+        return is_nvim_border(direction)
+      end
+      tmux_nvim.wincmd = function(direction, count)
+        local win = vim.w.diffbandit_window and require('tap.win_nav').find_win(direction)
+        if win then
+          vim.api.nvim_set_current_win(win)
+        else
+          wincmd(direction, count)
+        end
+      end
+
       netrw_navigation(require 'tmux')
     end,
   },

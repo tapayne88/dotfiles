@@ -25,16 +25,26 @@ augroup('TapWinResize', {
 require 'tap.win_restore'
 
 -- Save and load vim views - remembers scroll position & folds
+local function view_command(command)
+  return function()
+    -- DiffBandit lines its panes up itself, restoring each pane's own scroll
+    -- position knocks them out of sync
+    if not vim.t.diffbandit_tab then
+      vim.cmd('silent! ' .. command)
+    end
+  end
+end
+
 augroup('TapMkViews', {
   {
     events = { 'BufWinLeave' },
     pattern = { '*.*' },
-    command = 'silent! mkview',
+    callback = view_command 'mkview',
   },
   {
     events = { 'BufWinEnter' },
     pattern = { '*.*' },
-    command = 'silent! loadview',
+    callback = view_command 'loadview',
   },
 })
 

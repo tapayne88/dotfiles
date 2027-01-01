@@ -11,8 +11,8 @@ return {
     event = 'BufReadPost',
     dependencies = { 'nvim-lua/plenary.nvim', 'petertriho/nvim-scrollbar' },
     -- Defined here rather than in on_attach so they also work in diff buffers
-    -- gitsigns never attaches to (e.g. gh-review's scratch panes). Diff windows
-    -- use the builtin ]c/[c change motions.
+    -- gitsigns never attaches to (e.g. gh-review's scratch panes and DiffBandit's
+    -- panes, which map their own ]c/[c). Diff windows use the builtin ]c/[c change motions.
     keys = {
       {
         ']h',
@@ -21,6 +21,11 @@ return {
             return ']c'
           end
           vim.schedule(function()
+            local diffbandit = package.loaded.diffbandit
+            if diffbandit and diffbandit.owns_buffer(vim.api.nvim_get_current_buf()) then
+              vim.api.nvim_feedkeys(']c', 'm', false)
+              return
+            end
             require('gitsigns').next_hunk()
           end)
           return '<Ignore>'
@@ -35,6 +40,11 @@ return {
             return '[c'
           end
           vim.schedule(function()
+            local diffbandit = package.loaded.diffbandit
+            if diffbandit and diffbandit.owns_buffer(vim.api.nvim_get_current_buf()) then
+              vim.api.nvim_feedkeys('[c', 'm', false)
+              return
+            end
             require('gitsigns').prev_hunk()
           end)
           return '<Ignore>'
@@ -65,12 +75,15 @@ return {
           vim.keymap.set('n', '<leader>hu', gs.undo_stage_hunk,           { desc = '[Git] Undo staged hunk' })
           vim.keymap.set('n', '<leader>hR', gs.reset_buffer,              { desc = '[Git] Reset buffer' })
           vim.keymap.set('n', '<leader>tb', gs.toggle_current_line_blame, { desc = '[Git] Blame current line virtual text' })
-          vim.keymap.set('n', '<leader>hd', gs.diffthis,                  { desc = '[Git] Diff this' })
+          vim.keymap.set('n', '<leader>hd', '<cmd>DiffBandit current<CR>', { desc = '[Git] Diff this' })
           -- stylua: ignore end
 
-          vim.keymap.set('n', '<leader>hD', function()
-            gs.diffthis '~'
-          end, { desc = '[Git] Diff this' })
+          vim.keymap.set(
+            'n',
+            '<leader>hD',
+            '<cmd>DiffBandit current --base HEAD~<CR>',
+            { desc = '[Git] Diff this against previous commit' }
+          )
           vim.keymap.set('n', '<leader>td', gs.toggle_deleted, { desc = '[Git] Diff this against default branch' })
 
           -- Text object
@@ -99,6 +112,7 @@ return {
     dependencies = {
       'tpope/vim-rhubarb', -- :GBrowse github
       'shumphrey/fugitive-gitlab.vim', -- :GBrowse gitlab
+      'CoreyKaylor/diffbandit.nvim', -- must be set up first to hook `dd` and :Git difftool
     },
     keys = function()
       local function toggle_git_status()
@@ -147,7 +161,7 @@ return {
         { '<leader>gf', ':Git fetch<CR>',               desc = 'Git fetch' },
         { '<leader>gc', ':Git commit -v -q<CR>',        desc = 'Git commit' },
         { '<leader>gt', ':Git commit -v -q %:p<CR>',    desc = 'Git commit file' },
-        { '<leader>gd', ':Gvdiffsplit<CR>',             desc = 'Git diff' },
+        { '<leader>gd', ':DiffBandit current<CR>',      desc = 'Git diff' },
         { '<leader>ge', ':Gedit<CR>',                   desc = 'Git edit' },
         { '<leader>gr', ':Gread<CR>',                   desc = 'Git read' },
         { '<leader>gw', ':Gwrite<CR>',                  desc = 'Git write' },
@@ -745,6 +759,49 @@ return {
   },
 
   { 'qvalentin/helm-ls.nvim', ft = 'helm', opts = {} },
+
+  {
+    'CoreyKaylor/diffbandit.nvim',
+    -- optional prebuilt diff core, falls back to pure lua without it
+    build = ':DiffBandit native install',
+    cmd = {
+      'DiffBandit',
+      -- entry point for the plugin's bin/diffbandit
+      'DiffBanditLaunch',
+      -- legacy names the standalone diffbandit cli calls when `E` opens nvim
+      'DiffBanditGit',
+      'DiffBanditGitCommit',
+      'DiffBanditGitCompare',
+      'DiffBanditGitCurrent',
+    },
+    opts = {
+      -- fugitive's `dd` in the status buffer and :Git difftool open DiffBandit
+      fugitive = {
+        auto_open = { dd = true, difftool = true },
+      },
+      navigation = {
+        -- keep builtin gf for opening paths under the cursor
+        open_file_key = '<leader>ro',
+      },
+      git = {
+        panel = {
+          keys = { toggle_panel = '<leader>rf' },
+        },
+      },
+    },
+    config = function(_, opts)
+      require('diffbandit').setup(opts)
+
+      -- Mark DiffBandit's tab so tap.auto leaves the panes' scroll positions
+      -- alone. There's no event before the panes open, so wrap the tab creation.
+      local nvim_util = require 'diffbandit.util.nvim'
+      local open_tab = nvim_util.open_tab
+      nvim_util.open_tab = function(...)
+        open_tab(...)
+        vim.t.diffbandit_tab = true
+      end
+    end,
+  },
 
   {
     'gh-tui-tools/gh-review.nvim',
