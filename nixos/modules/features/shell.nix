@@ -508,6 +508,7 @@
           chezmoi # dotfile manager
           curl # curl...
           delta # better git diffs
+          (pkgs.callPackage ./_diffbandit { }) # git diff viewer and lazygit renderer
           dig # dns lookup
           direnv # Shell extension that manages your environment
           duf # pretty alternative to df
