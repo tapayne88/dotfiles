@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# lazygit-edit - open a file from lazygit in the nvim already running in the
+# same tmux/rex window, falling back to a new nvim in lazygit's own terminal.
+#
+# When lazygit is running in a popup, the popup is closed to reveal nvim.
+
+set -euo pipefail
+
+if [[ $# -lt 1 || "$1" == "-h" ]]; then
+  echo "Usage: lazygit-edit <path> [line]"
+  exit 0
+fi
+
+path="$1"
+line="${2:-}"
+# nvim resolves relative paths against its own directory, not lazygit's
+[[ "$path" == /* ]] || path="$PWD/$path"
+
+rex_bin="${REX_BIN_DIR:+$REX_BIN_DIR/}rex"
+
+# The list functions print "<pane> <nvim pid>" for each nvim in the foreground
+# of this window, starting with the pane the popup was opened from
+
+list_tmux() {
+  # TMUX_PANE is unset in a popup, where tmux targets the pane underneath
+  local window pane tty
+  window=$(tmux display-message -p ${TMUX_PANE:+-t "$TMUX_PANE"} '#{window_id}')
+  tmux list-panes -t "$window" -F '#{pane_active} #{pane_id} #{pane_tty}' | sort -r |
+    while read -r _ pane tty; do
+      ps -t "${tty#/dev/}" -o pid=,stat=,comm= |
+        awk -v pane="$pane" '$2 ~ /\+/ && $3 ~ /(^|\/)nvim$/ { print pane, $1; exit }'
+    done
+}
+
+# shellcheck disable=SC2016
+rex_script='
+local found = {}
+for _, window in ipairs((rex.session.view {}).windows or {}) do
+  local blocks, here = {}, false
+  for _, layer in ipairs(window.layers or {}) do
+    for _, block in ipairs(layer.blocks or {}) do
+      here = here or block.block_id == rex.block_id
+      blocks[#blocks + 1] = block.block_id
+    end
+  end
+  if here then
+    for _, id in ipairs(blocks) do
+      local process = rex.block.call("com.superlogical.terminal", "process", { block_id = id })
+      local fg = process and process.foreground
+      if id ~= rex.block_id and fg and fg.name == "nvim" then
+        table.insert(found, id == rex.args.anchor and 1 or #found + 1, id .. " " .. fg.pid)
+      end
+    end
+  end
+end
+return table.concat(found, "\n")
+'
+
+popup_id="${REX_BLOCK:-}"
+rex_anchor_file="${REX_POPUP_ANCHOR_DIR:-}/${popup_id#block:}"
+
+list_rex() {
+  local anchor=""
+  [[ -f "$rex_anchor_file" ]] && anchor=$(cat "$rex_anchor_file")
+  "$rex_bin" "do" -e "$rex_script" "anchor=$anchor" | jq -r .
+}
+
+# The socket of the nvim with the given pid. The server is usually a child of
+# the process in the terminal, which only draws the UI.
+find_socket() {
+  local pid socket
+  for pid in "$1" $(pgrep -P "$1" || true); do
+    for socket in "${XDG_RUNTIME_DIR:-/nonexistent}/nvim.$pid.0" "${TMPDIR:-/tmp}"/nvim.*/*/"nvim.$pid.0"; do
+      if [[ -S "$socket" ]]; then
+        echo "$socket"
+        return
+      fi
+    done
+  done
+  return 1
+}
+
+# Opens the file and moves to the line in one call, as each starts an nvim client
+open_in() {
+  local quote="'" commands
+  # Quotes are doubled inside a Vim string
+  commands="'drop ' . fnameescape('${path//$quote/$quote$quote}')"
+  if [[ "$line" =~ ^[0-9]+$ ]]; then
+    commands+=", 'call cursor($line, 1)'"
+  fi
+  # Without --headless, nvim spends a second setting up a UI in this terminal.
+  # The empty argument to execute() keeps any prompts from nvim visible.
+  nvim --headless --server "$1" --remote-expr "execute([$commands], '')" > /dev/null
+}
+
+reveal_tmux() {
+  tmux select-pane -t "$1"
+  # Without a pane of its own, lazygit is in a popup
+  [[ -n "${TMUX_PANE:-}" ]] || tmux display-popup -C
+}
+
+reveal_rex() {
+  "$rex_bin" block focus "$1" > /dev/null
+  # Only set when the popup was opened to run lazygit, so that a shell in the
+  # persistent popup survives
+  if [[ -n "${REX_POPUP_COMMAND:-}" ]]; then
+    # Stop rex-popup from moving focus back to where the popup was opened
+    rm -f "$rex_anchor_file"
+    "$rex_bin" block close "$REX_BLOCK" > /dev/null
+  fi
+}
+
+# tmux wins when running in tmux inside rex, matching nic
+mux=""
+if [[ -n "${TMUX:-}" ]]; then
+  mux=tmux
+elif [[ -n "${REX_BLOCK:-}" ]]; then
+  mux=rex
+fi
+
+if [[ -n "$mux" ]]; then
+  while read -r pane pid; do
+    if [[ -n "$pid" ]] && socket=$(find_socket "$pid") && open_in "$socket"; then
+      "reveal_$mux" "$pane"
+      exit 0
+    fi
+  done < <("list_$mux" || true)
+fi
+
+exec nvim ${line:+"+$line"} -- "$path"

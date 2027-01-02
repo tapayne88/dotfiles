@@ -13,7 +13,8 @@
 set -m
 
 if [ $# -gt 0 ]; then
-  "$@"
+  # Tells programs the popup is theirs to close (see lazygit-edit)
+  REX_POPUP_COMMAND=1 "$@"
 else
   # sh counted itself as a shell level, so undo that for the prompt, which
   # shows one chevron per level (see dot_p10k.zsh)

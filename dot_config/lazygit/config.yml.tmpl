@@ -31,6 +31,14 @@ git:
     - main
     - develop
   overrideGpg: true
+os:
+  # Open files in the nvim already running beside the popup. editAtLineAndWait
+  # keeps its own nvim, as lazygit waits for it to exit (e.g. editing a hunk)
+  edit: lazygit-edit {{ "{{filename}}" }}
+  editAtLine: lazygit-edit {{ "{{filename}}" }} {{ "{{line}}" }}
+  editAtLineAndWait: nvim +{{ "{{line}}" }} {{ "{{filename}}" }}
+  openDirInEditor: lazygit-edit {{ "{{dir}}" }}
+  editInTerminal: true
 worktree:
   defaultPath: "../.worktrees"
 
