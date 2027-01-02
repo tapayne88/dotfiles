@@ -25,6 +25,13 @@ gui:
       "*": "#b4befe"
 git:
   diffRenderers:
+    - type: stdinFilter
+      name: diffbandit
+      colorArg: never
+      command: diffbandit pager --{{ "{{colorScheme}}" }} --width={{ "{{width}}" }}
+    - type: extDiff
+      name: diffbandit ext-diff
+      command: diffbandit ext-diff --{{ "{{colorScheme}}" }} --width={{ "{{width}}" }} --context={{ "{{diffContext}}" }}
     - command: delta --dark --paging=never --features catppuccin-mocha --line-numbers --hyperlinks --hyperlinks-file-link-format="lazygit-edit://{path}:{line}" --wrap-max-lines=10
   mainBranches:
     - master

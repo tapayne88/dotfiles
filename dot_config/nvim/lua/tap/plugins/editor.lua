@@ -10,6 +10,49 @@ return {
     'lewis6991/gitsigns.nvim',
     event = 'BufReadPost',
     dependencies = { 'nvim-lua/plenary.nvim', 'petertriho/nvim-scrollbar' },
+    -- Defined here rather than in on_attach so they also work in diff buffers
+    -- gitsigns never attaches to (e.g. gh-review's scratch panes and DiffBandit's
+    -- panes, which map their own ]c/[c). Diff windows use the builtin ]c/[c change motions.
+    keys = {
+      {
+        ']h',
+        function()
+          if vim.wo.diff then
+            return ']c'
+          end
+          vim.schedule(function()
+            local diffbandit = package.loaded.diffbandit
+            if diffbandit and diffbandit.owns_buffer(vim.api.nvim_get_current_buf()) then
+              vim.api.nvim_feedkeys(']c', 'm', false)
+              return
+            end
+            require('gitsigns').next_hunk()
+          end)
+          return '<Ignore>'
+        end,
+        expr = true,
+        desc = '[Git] Next hunk',
+      },
+      {
+        '[h',
+        function()
+          if vim.wo.diff then
+            return '[c'
+          end
+          vim.schedule(function()
+            local diffbandit = package.loaded.diffbandit
+            if diffbandit and diffbandit.owns_buffer(vim.api.nvim_get_current_buf()) then
+              vim.api.nvim_feedkeys('[c', 'm', false)
+              return
+            end
+            require('gitsigns').prev_hunk()
+          end)
+          return '<Ignore>'
+        end,
+        expr = true,
+        desc = '[Git] Previous hunk',
+      },
+    },
     config = function()
       require('gitsigns').setup {
         trouble = true,
@@ -23,27 +66,6 @@ return {
         on_attach = function()
           local gs = package.loaded.gitsigns
 
-          -- Navigation
-          vim.keymap.set('n', ']h', function()
-            if vim.wo.diff then
-              return ']h'
-            end
-            vim.schedule(function()
-              gs.next_hunk()
-            end)
-            return '<Ignore>'
-          end, { expr = true, desc = '[Git] Next hunk' })
-
-          vim.keymap.set('n', '[h', function()
-            if vim.wo.diff then
-              return '[h'
-            end
-            vim.schedule(function()
-              gs.prev_hunk()
-            end)
-            return '<Ignore>'
-          end, { expr = true, desc = '[Git] Previous hunk' })
-
           -- Actions
           vim.keymap.set({ 'n', 'v' }, '<leader>hs', ':Gitsigns stage_hunk<CR>', { desc = '[Git] Stage hunk' })
           vim.keymap.set({ 'n', 'v' }, '<leader>hr', ':Gitsigns reset_hunk<CR>', { desc = '[Git] Reset hunk' })
@@ -53,12 +75,15 @@ return {
           vim.keymap.set('n', '<leader>hu', gs.undo_stage_hunk,           { desc = '[Git] Undo staged hunk' })
           vim.keymap.set('n', '<leader>hR', gs.reset_buffer,              { desc = '[Git] Reset buffer' })
           vim.keymap.set('n', '<leader>tb', gs.toggle_current_line_blame, { desc = '[Git] Blame current line virtual text' })
-          vim.keymap.set('n', '<leader>hd', gs.diffthis,                  { desc = '[Git] Diff this' })
+          vim.keymap.set('n', '<leader>hd', '<cmd>DiffBandit current<CR>', { desc = '[Git] Diff this' })
           -- stylua: ignore end
 
-          vim.keymap.set('n', '<leader>hD', function()
-            gs.diffthis '~'
-          end, { desc = '[Git] Diff this' })
+          vim.keymap.set(
+            'n',
+            '<leader>hD',
+            '<cmd>DiffBandit current --base HEAD~<CR>',
+            { desc = '[Git] Diff this against previous commit' }
+          )
           vim.keymap.set('n', '<leader>td', gs.toggle_deleted, { desc = '[Git] Diff this against default branch' })
 
           -- Text object
@@ -87,6 +112,7 @@ return {
     dependencies = {
       'tpope/vim-rhubarb', -- :GBrowse github
       'shumphrey/fugitive-gitlab.vim', -- :GBrowse gitlab
+      'CoreyKaylor/diffbandit.nvim', -- must be set up first to hook `dd` and :Git difftool
     },
     keys = function()
       local function toggle_git_status()
@@ -135,7 +161,7 @@ return {
         { '<leader>gf', ':Git fetch<CR>',               desc = 'Git fetch' },
         { '<leader>gc', ':Git commit -v -q<CR>',        desc = 'Git commit' },
         { '<leader>gt', ':Git commit -v -q %:p<CR>',    desc = 'Git commit file' },
-        { '<leader>gd', ':Gvdiffsplit<CR>',             desc = 'Git diff' },
+        { '<leader>gd', ':DiffBandit current<CR>',      desc = 'Git diff' },
         { '<leader>ge', ':Gedit<CR>',                   desc = 'Git edit' },
         { '<leader>gr', ':Gread<CR>',                   desc = 'Git read' },
         { '<leader>gw', ':Gwrite<CR>',                  desc = 'Git write' },
@@ -733,4 +759,113 @@ return {
   },
 
   { 'qvalentin/helm-ls.nvim', ft = 'helm', opts = {} },
+
+  {
+    'CoreyKaylor/diffbandit.nvim',
+    -- optional prebuilt diff core, falls back to pure lua without it
+    build = ':DiffBandit native install',
+    cmd = {
+      'DiffBandit',
+      -- entry point for the plugin's bin/diffbandit
+      'DiffBanditLaunch',
+      -- legacy names the standalone diffbandit cli calls when `E` opens nvim
+      'DiffBanditGit',
+      'DiffBanditGitCommit',
+      'DiffBanditGitCompare',
+      'DiffBanditGitCurrent',
+    },
+    opts = {
+      -- fugitive's `dd` in the status buffer and :Git difftool open DiffBandit
+      fugitive = {
+        auto_open = { dd = true, difftool = true },
+      },
+      navigation = {
+        -- keep builtin gf for opening paths under the cursor
+        open_file_key = '<leader>ro',
+      },
+      git = {
+        panel = {
+          keys = { toggle_panel = '<leader>rf' },
+        },
+      },
+    },
+    config = function(_, opts)
+      require('diffbandit').setup(opts)
+
+      -- Mark DiffBandit's tab so tap.auto leaves the panes' scroll positions
+      -- alone. There's no event before the panes open, so wrap the tab creation.
+      local nvim_util = require 'diffbandit.util.nvim'
+      local open_tab = nvim_util.open_tab
+      nvim_util.open_tab = function(...)
+        open_tab(...)
+        vim.t.diffbandit_tab = true
+      end
+    end,
+  },
+
+  {
+    'gh-tui-tools/gh-review.nvim',
+    cmd = {
+      'GHReview',
+      'GHReviewClose',
+      'GHReviewDiscard',
+      'GHReviewFiles',
+      'GHReviewStart',
+      'GHReviewSubmit',
+    },
+    opts = {
+      -- keep diff folds available but open on arrival
+      fold = { enabled = true, level = 99 },
+      keymaps = {
+        diff = {
+          -- free K for LSP hover; the right pane is the real file
+          preview = false,
+          -- keep builtin gf/gF for opening paths under the cursor
+          toggle_files = '<leader>rf',
+          goto_file = false,
+        },
+        files = {
+          -- same toggle from the files list, freeing gf there too
+          toggle_files = '<leader>rf',
+        },
+      },
+    },
+    -- gh-review has no review-start event, so hook the modules directly:
+    -- files.open runs once per review, right after the merge base is
+    -- resolved, and close() tears the review down. While a review is open,
+    -- point gitsigns at the PR merge base so the usual gutter markers show
+    -- the PR changes in every file; reset to working-tree-vs-index on close.
+    config = function(_, opts)
+      local gh_review = require 'gh_review'
+      gh_review.setup(opts)
+
+      local state = require 'gh_review.state'
+      local files = require 'gh_review.files'
+
+      local files_open = files.open
+      files.open = function()
+        local base = state.get_merge_base_oid()
+        if base ~= '' then
+          local ok, gitsigns = pcall(require, 'gitsigns')
+          if ok then
+            gitsigns.change_base(base, true, function(err)
+              if err then
+                vim.notify(string.format('gh-review: gitsigns base %s failed (%s)', base, err), vim.log.levels.WARN)
+              end
+            end)
+          end
+        end
+        return files_open()
+      end
+
+      -- restore normal working-tree-vs-index signs once the review closes
+      local review_close = gh_review.close
+      gh_review.close = function()
+        pcall(function()
+          require('gitsigns').reset_base(true)
+        end)
+        return review_close()
+      end
+    end,
+  },
 }

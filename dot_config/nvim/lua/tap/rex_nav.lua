@@ -2,6 +2,7 @@
 -- The rex keymap (dot_config/rex/init.lua) passes C-hjkl through to nvim, so
 -- nvim moves between its own splits and hands off to rex at the edge.
 local rex_bin = require('tap.utils.mux').rex_bin
+local find_win = require('tap.win_nav').find_win
 
 local M = {}
 
@@ -21,9 +22,10 @@ rex.session.focus_direction { direction = rex.args.direction }
 
 ---@param key 'h'|'j'|'k'|'l'
 function M.move(key)
-  local win = vim.api.nvim_get_current_win()
-  vim.cmd.wincmd(key)
-  if vim.api.nvim_get_current_win() == win then
+  local win = find_win(key)
+  if win then
+    vim.api.nvim_set_current_win(win)
+  else
     vim.system { rex_bin(), 'do', '-e', focus_script, 'direction=' .. directions[key] }
   end
 end
